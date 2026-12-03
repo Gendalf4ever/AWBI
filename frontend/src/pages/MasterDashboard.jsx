@@ -43,6 +43,22 @@ export default function MasterDashboard({ onLogout, username }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  // Управление аккаунтами операторов
+  const [operatorsList, setOperatorsList] = useState([])
+  const [opUsername, setOpUsername] = useState('')
+  const [opFullName, setOpFullName] = useState('')
+  const [opPassword, setOpPassword] = useState('1234')
+  const [opMsg, setOpMsg] = useState('')
+
+  const loadOperators = async () => {
+    try {
+      const res = await api.get('/users/')
+      setOperatorsList(res.data)
+    } catch {
+      // игнорируем, основная ошибка отобразится в loadDashboard
+    }
+  }
+
   const loadDashboard = async () => {
     setLoading(true)
     setError('')
@@ -65,11 +81,40 @@ export default function MasterDashboard({ onLogout, username }) {
 
   useEffect(() => {
     api.get('/records/locations').then((res) => setLocations(res.data)).catch(() => {})
+    loadOperators()
   }, [])
 
   useEffect(() => {
     loadDashboard()
   }, [startDate, endDate, locationId])
+
+  const handleCreateOperator = async (e) => {
+    e.preventDefault()
+    setOpMsg('')
+    try {
+      await api.post('/users/', {
+        username: opUsername,
+        full_name: opFullName,
+        password: opPassword,
+      })
+      setOpUsername('')
+      setOpFullName('')
+      setOpMsg('Аккаунт оператора создан')
+      await loadOperators()
+    } catch (err) {
+      setOpMsg(err.response?.data?.detail || 'Ошибка создания')
+    }
+  }
+
+  const handleToggleOperator = async (id) => {
+    setOpMsg('')
+    try {
+      await api.patch(`/users/${id}/toggle-active`)
+      await loadOperators()
+    } catch (err) {
+      setOpMsg(err.response?.data?.detail || 'Ошибка изменения статуса')
+    }
+  }
 
   const fmt = (val) => `${Number(val || 0).toLocaleString('ru-RU')} ₽`
 
@@ -433,6 +478,74 @@ export default function MasterDashboard({ onLogout, username }) {
             </div>
           </>
         )}
+
+        {/* Управление аккаунтами операторов */}
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="flex justify-between items-center">
+            <h3 className="text-sm font-semibold">Управление аккаунтами операторов</h3>
+            {opMsg && <span className="text-xs text-emerald-400">{opMsg}</span>}
+          </div>
+
+          <form onSubmit={handleCreateOperator} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input
+              type="text"
+              required
+              placeholder="Логин (например, ivan)"
+              value={opUsername}
+              onChange={(e) => setOpUsername(e.target.value)}
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+            />
+            <input
+              type="text"
+              required
+              placeholder="Имя / ФИО (например, Иван)"
+              value={opFullName}
+              onChange={(e) => setOpFullName(e.target.value)}
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+            />
+            <input
+              type="text"
+              required
+              minLength="4"
+              placeholder="Пароль"
+              value={opPassword}
+              onChange={(e) => setOpPassword(e.target.value)}
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
+            />
+            <button
+              type="submit"
+              className="bg-emerald-600 hover:bg-emerald-500 font-medium rounded-lg py-1.5 text-sm transition"
+            >
+              + Добавить оператора
+            </button>
+          </form>
+
+          <div className="divide-y divide-slate-800 text-xs">
+            {operatorsList.map((op) => (
+              <div key={op.id} className="py-2.5 flex justify-between items-center">
+                <div>
+                  <span className="font-medium text-slate-200">{op.full_name}</span>{' '}
+                  <span className="text-slate-400">(@{op.username})</span>
+                  {!op.is_active && (
+                    <span className="ml-2 bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded text-[11px]">
+                      заблокирован
+                    </span>
+                  )}
+                </div>
+                <button
+                  onClick={() => handleToggleOperator(op.id)}
+                  className={`px-3 py-1 rounded-lg font-medium transition ${
+                    op.is_active
+                      ? 'bg-slate-800 hover:bg-rose-600/30 text-rose-300 border border-slate-700'
+                      : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-600/40'
+                  }`}
+                >
+                  {op.is_active ? 'Заблокировать' : 'Разблокировать'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
       </main>
     </div>
   )

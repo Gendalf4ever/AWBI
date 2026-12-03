@@ -3,37 +3,58 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.models import Base, engine, SessionLocal, Location, User
 from app.core.security import get_password_hash
-from app.api import auth, records, analytics
+from app.api import auth, records, analytics, users
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
-    try: 
+    try:
         if db.query(Location).count() == 0:
             locs = [
-                Location(name= "Пик", code= "pik"),
-                Location(name= "Прометей", code= "prometey"),
-                Location(name= "Малина Молл", code= "malina-moll")
+                Location(name="Пик", code="pik"),
+                Location(name="Прометей", code="prometey"),
+                Location(name="Июнь", code="iyun"),
             ]
             db.add_all(locs)
             db.commit()
-            
-            users = [
-                User(username="master", full_name="Руководитель", password_hash=get_password_hash("1234"), role="master", location_id=None),
-                User(username="pik", full_name="Оператор Пик", password_hash=get_password_hash("1234"), role="operator", location_id=locs[0].id),
-                User(username="prometey", full_name="Оператор Прометей", password_hash=get_password_hash("1234"), role="operator", location_id=locs[1].id),
-                User(username="malina-moll", full_name="Оператор Малина Молл", password_hash=get_password_hash("1234"), role="operator", location_id=locs[2].id),
+
+            initial_users = [
+                User(
+                    username="master",
+                    full_name="Руководитель",
+                    password_hash=get_password_hash("1234"),
+                    role="master",
+                    location_id=None,
+                    is_active=True,
+                ),
+                User(
+                    username="alesha",
+                    full_name="Алеша",
+                    password_hash=get_password_hash("1234"),
+                    role="operator",
+                    location_id=None,
+                    is_active=True,
+                ),
+                User(
+                    username="serezha",
+                    full_name="Сережа",
+                    password_hash=get_password_hash("1234"),
+                    role="operator",
+                    location_id=None,
+                    is_active=True,
+                ),
             ]
-            db.add_all(users)
+            db.add_all(initial_users)
             db.commit()
     finally:
         db.close()
-    
-    yield
-    
 
-app = FastAPI(title= "VR Club BI System", lifespan= lifespan)
+    yield
+
+
+app = FastAPI(title="VR Club BI System", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -46,3 +67,4 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(records.router)
 app.include_router(analytics.router)
+app.include_router(users.router)
