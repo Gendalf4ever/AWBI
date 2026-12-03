@@ -29,6 +29,7 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     role = Column(String(20), nullable=False) #operator or master
     location_id = Column(Integer, ForeignKey("locations.id"), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
     
     location = relationship("Location")
     
